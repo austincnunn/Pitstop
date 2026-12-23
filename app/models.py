@@ -83,6 +83,7 @@ class User(UserMixin, db.Model):
     webhook_url = db.Column(db.String(500))  # URL to POST notifications to
     ntfy_topic = db.Column(db.String(200))  # ntfy.sh topic or custom server URL
     pushover_user_key = db.Column(db.String(50))  # Pushover user key
+    phone_number = db.Column(db.String(20), unique=True, index=True)  # 10 digits; texts from it are this user's
 
     # Password reset
     password_reset_token = db.Column(db.String(100), unique=True, index=True)
@@ -1443,3 +1444,22 @@ class ShoppingItem(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     receipts = db.relationship('Attachment', backref='shopping_item', lazy='dynamic')
+
+
+class SmsMessage(db.Model):
+    """A text a user sent to Pitstop"""
+    __tablename__ = 'sms_messages'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    provider_id = db.Column(db.String(64), unique=True)  # voip.ms message id + sender, to spot redeliveries
+    from_number = db.Column(db.String(20), nullable=False)
+    to_number = db.Column(db.String(20))  # our number; replies go out from it
+    body = db.Column(db.Text, nullable=False, default='')
+    media_urls = db.Column(db.Text, nullable=False, default='[]')  # JSON list
+    status = db.Column(db.String(20), nullable=False, default='received')  # received, done, failed
+    error = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    processed_at = db.Column(db.DateTime)
+
+    user = db.relationship('User', backref=db.backref('sms_messages', lazy='dynamic', cascade='all, delete-orphan'))

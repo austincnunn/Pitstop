@@ -1034,6 +1034,26 @@ def tessie_test_token():
     return jsonify({'success': success, 'message': message})
 
 
+@bp.route('/voipms/test', methods=['POST'])
+@login_required
+def voipms_test_connection():
+    """Test voip.ms API access using unsaved form values (admin only)"""
+    if not current_user.is_admin:
+        return jsonify({'success': False, 'error': 'Access denied'}), 403
+
+    from app.services.voipms import VoipMsService
+
+    # Blank fields fall back to the stored values
+    config = VoipMsService.get_config()
+    for form_key, config_key in (('voipms_api_username', 'username'), ('voipms_api_password', 'password')):
+        value = (request.form.get(form_key) or '').strip()
+        if value:
+            config[config_key] = value
+
+    success, message = VoipMsService.test_connection(config)
+    return jsonify({'success': success, 'message': message})
+
+
 @bp.route('/actual/test', methods=['POST'])
 @login_required
 def actual_test_connection():

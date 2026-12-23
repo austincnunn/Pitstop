@@ -37,6 +37,7 @@ Pitstop is a hard fork of [May](https://github.com/dannymcc/may) by Danny McClel
 - **Maintenance Schedules**: Plan and track scheduled maintenance with mileage/date intervals
 - **Reminders**: Set up recurring reminders for MOT, service, insurance, and tax renewals
 - **Multi-Channel Notifications**: Get reminded via Email, ntfy, Pushover, or Webhooks
+- **Text Messages (in progress)**: Text Pitstop through a voip.ms number; for now it only confirms receipt, logging entries by text comes next
 - **Document Storage**: Store important documents (insurance, registration, manuals) per vehicle
 - **Fuel Stations & Prices**: Save favorite stations, track price history, and see which is cheapest
 - **Shopping List**: Plan parts and accessories per vehicle, grouped into projects; tick items off as you buy them, attach receipts, and the cost lands in Expenses automatically
@@ -299,6 +300,21 @@ Administrators can configure:
 - **Backups**: Schedule local backups (with retention) and optional email delivery
 - **Tessie**: API token for Tesla vehicle data
 - **Actual Budget**: API URL, key, budget sync ID, and category mappings
+- **SMS (voip.ms)**: API credentials, reply method, and the callback URL for incoming texts
+
+### SMS via voip.ms
+
+Pitstop must be reachable from the internet over HTTPS. US and Canadian numbers only.
+
+1. In voip.ms, enable SMS/MMS on your number, then enable the API, set an API password, and allow your server's public IP.
+2. In Pitstop, go to **Settings > Integrations > SMS (voip.ms)**, enter the credentials, turn it on, and save.
+3. Copy the **Callback URL** into **SMS/MMS URL Callback** on your voip.ms number, and turn on URL Callback Retry.
+4. Each user adds their mobile number under **Settings > Notifications**. Texts from other numbers are ignored.
+5. Text `ping`; Pitstop answers `pong`.
+
+If a login proxy (Authelia, Authentik, Cloudflare Access, …) sits in front of Pitstop, let `/api/sms/*` through without a login. The secret in the callback URL protects it, so treat that URL like a password.
+
+US carriers may block SMS replies from numbers without 10DLC registration. Pitstop then replies through the user's notification method instead; set **Reply by** to always do that.
 
 ## API
 

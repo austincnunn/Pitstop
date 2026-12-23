@@ -13,6 +13,9 @@ master's copy, which the background scheduler threads (reminders,
 backups) run on ("server closed the connection unexpectedly").
 """
 
+# Incoming texts arrive as URL parameters (see app/routes/sms.py); the default 4094 can cut off a long one
+limit_request_line = 8190
+
 
 def post_fork(server, worker):
     from run import app

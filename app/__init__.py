@@ -112,6 +112,7 @@ def _run_schema_migrations(app):
             ('show_widget_fuel_costs_by_grade', 'BOOLEAN DEFAULT TRUE'),
             ('unit_system', "VARCHAR(20) DEFAULT 'imperial'"),
             ('oidc_subject', 'VARCHAR(255)'),
+            ('phone_number', 'VARCHAR(20)'),
         ],
         'charging_sessions': [
             ('tessie_charge_id', 'VARCHAR(50)'),
@@ -127,6 +128,7 @@ def _run_schema_migrations(app):
         ('charging_sessions', 'tessie_charge_id', 'ix_charging_sessions_tessie_charge_id'),
         ('users', 'password_reset_token', 'ix_users_password_reset_token'),
         ('users', 'oidc_subject', 'ix_users_oidc_subject'),
+        ('users', 'phone_number', 'ix_users_phone_number'),
     ]
 
     with db.engine.connect() as conn:
@@ -291,7 +293,7 @@ def create_app(config_class=Config):
         from app.models import FUEL_TYPES
         return dict(FUEL_TYPES).get(code, (code or '').replace('_', ' ').title())
 
-    from app.routes import main, auth, vehicles, fuel, expenses, api, reminders, maintenance, documents, stations, recurring, homeassistant, calendar, trips, charging, admin, supplies, notes, shopping
+    from app.routes import main, auth, vehicles, fuel, expenses, api, reminders, maintenance, documents, stations, recurring, homeassistant, calendar, trips, charging, admin, supplies, notes, shopping, sms
     app.register_blueprint(main.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(vehicles.bp)
@@ -311,6 +313,7 @@ def create_app(config_class=Config):
     app.register_blueprint(supplies.bp)
     app.register_blueprint(notes.bp)
     app.register_blueprint(shopping.bp)
+    app.register_blueprint(sms.bp)
 
     # Health check endpoint for container orchestration
     @app.route('/health')
