@@ -14,6 +14,7 @@ from app.security import (
     get_safe_redirect_url, validate_password_strength,
     validate_webhook_url, admin_required, validate_hex_color, safe_int
 )
+from app.services import ai
 from app.services.notifications import NotificationService
 from app.services.voipms import normalize_phone
 from app.services.oidc import get_oidc_client, is_oidc_enabled, password_login_enabled, resolve_user
@@ -466,6 +467,15 @@ def settings():
             'last_received': json.loads(AppSettings.get('sms_last_received') or 'null'),
         }
 
+    # Get AI settings for admins (the API key is only reported as set/unset)
+    ai_settings = {}
+    if current_user.is_admin:
+        ai_settings = {
+            'base_url': AppSettings.get('ai_base_url', ''),
+            'model': AppSettings.get('ai_model', ''),
+            'has_api_key': bool(AppSettings.get('ai_api_key')),
+        }
+
     # Get registration setting
     registration_enabled = AppSettings.get('registration_enabled', 'true') == 'true'
 
@@ -491,6 +501,7 @@ def settings():
                            tessie_settings=tessie_settings,
                            actual_settings=actual_settings,
                            sms_settings=sms_settings,
+                           ai_settings=ai_settings,
                            sms_enabled=AppSettings.get('sms_enabled') == 'true',
                            github_repo=GITHUB_REPO,
                            registration_enabled=registration_enabled,
@@ -720,6 +731,27 @@ def sms_settings():
 
     flash(_('SMS settings updated'), 'success')
     return redirect(url_for('auth.settings') + '#services-sms')
+
+
+@bp.route('/ai-settings', methods=['POST'])
+@login_required
+@admin_required
+def ai_settings():
+    """Update AI model settings (admin only)"""
+    base_url = request.form.get('ai_base_url', '').strip().rstrip('/')
+    if base_url and not base_url.startswith(('http://', 'https://')):
+        flash(_('AI base URL must start with http:// or https://'), 'error')
+        return redirect(url_for('auth.settings') + '#services-ai')
+
+    # Never rendered back into the page; blank keeps the stored key, unless it belongs to another server
+    api_key = request.form.get('ai_api_key', '').strip()
+    if api_key or not ai.same_server(base_url, AppSettings.get('ai_base_url') or ''):
+        AppSettings.set('ai_api_key', api_key)
+    AppSettings.set('ai_base_url', base_url)
+    AppSettings.set('ai_model', request.form.get('ai_model', '').strip())
+
+    flash(_('AI settings updated'), 'success')
+    return redirect(url_for('auth.settings') + '#services-ai')
 
 
 @bp.route('/actual-mapping', methods=['GET', 'POST'])

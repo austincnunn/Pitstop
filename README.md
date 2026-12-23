@@ -37,7 +37,7 @@ Pitstop is a hard fork of [May](https://github.com/dannymcc/may) by Danny McClel
 - **Maintenance Schedules**: Plan and track scheduled maintenance with mileage/date intervals
 - **Reminders**: Set up recurring reminders for MOT, service, insurance, and tax renewals
 - **Multi-Channel Notifications**: Get reminded via Email, ntfy, Pushover, or Webhooks
-- **Text Messages (in progress)**: Text Pitstop through a voip.ms number; for now it only confirms receipt, logging entries by text comes next
+- **Text Messages**: Log fuel and expenses by texting a voip.ms number; an AI model of your choice reads the text, and nothing is saved until you reply Y
 - **Document Storage**: Store important documents (insurance, registration, manuals) per vehicle
 - **Fuel Stations & Prices**: Save favorite stations, track price history, and see which is cheapest
 - **Shopping List**: Plan parts and accessories per vehicle, grouped into projects; tick items off as you buy them, attach receipts, and the cost lands in Expenses automatically
@@ -311,6 +311,30 @@ Pitstop must be reachable from the internet over HTTPS. US and Canadian numbers 
 3. Copy the **Callback URL** into **SMS/MMS URL Callback** on your voip.ms number, and turn on URL Callback Retry.
 4. Each user adds their mobile number under **Settings > Notifications**. Texts from other numbers are ignored.
 5. Text `ping`; Pitstop answers `pong`.
+6. Set up an AI model under **Settings > Integrations > AI Model** (see below), then text a fill-up or expense:
+
+```
+You:     F-150 12.4 gal $41 at 52300
+Pitstop: Fuel for F-150: 12.4 gal, $41.00, 52,300 mi, regular, Dec 23. Reply Y to save, N to cancel.
+You:     Y
+```
+
+Pitstop asks for anything missing, and any other answer corrects the draft ("no, 14.2 gal"). Unsaved drafts expire after 24 hours.
+
+Entries without a date use the server's date. Set the container's `TZ` (e.g. `TZ=America/Chicago`) or an evening fill-up may be dated tomorrow.
+
+### AI Model
+
+Any OpenAI-compatible API works: enter its base URL, an API key, and a model ID.
+
+| Provider | Base URL |
+|---|---|
+| Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/<account_id>/ai/v1` |
+| Claude | `https://api.anthropic.com/v1` |
+| OpenAI | `https://api.openai.com/v1` |
+| Ollama | `http://ollama:11434/v1` |
+
+**Test with a Sample Photo** checks the connection and whether the model can read images. The provider receives the texts plus your vehicles' names and last odometer readings.
 
 If a login proxy (Authelia, Authentik, Cloudflare Access, …) sits in front of Pitstop, let `/api/sms/*` through without a login. The secret in the callback URL protects it, so treat that URL like a password.
 

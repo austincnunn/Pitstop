@@ -1,4 +1,4 @@
-"""add users.phone_number and sms_messages
+"""add users.phone_number, sms_messages and sms_drafts
 
 Revision ID: a9c4e7b2d5f1
 Revises: f8c3d1a6b9e2
@@ -14,7 +14,7 @@ depends_on = None
 
 
 def upgrade():
-    # Both may already exist: app startup runs db.create_all() and the column patcher
+    # All may already exist: app startup runs db.create_all() and the column patcher
     inspector = sa.inspect(op.get_bind())
 
     if 'phone_number' not in [c['name'] for c in inspector.get_columns('users')]:
@@ -35,12 +35,24 @@ def upgrade():
             sa.Column('status', sa.String(length=20), nullable=False),
             sa.Column('error', sa.Text(), nullable=True),
             sa.Column('created_at', sa.DateTime(), nullable=False),
+            sa.Column('started_at', sa.DateTime(), nullable=True),
             sa.Column('processed_at', sa.DateTime(), nullable=True),
+        )
+
+    if 'sms_drafts' not in inspector.get_table_names():
+        op.create_table(
+            'sms_drafts',
+            sa.Column('id', sa.Integer(), primary_key=True),
+            sa.Column('user_id', sa.Integer(), sa.ForeignKey('users.id'), nullable=False, unique=True),
+            sa.Column('data', sa.Text(), nullable=False),
+            sa.Column('updated_at', sa.DateTime(), nullable=False),
         )
 
 
 def downgrade():
     inspector = sa.inspect(op.get_bind())
+    if 'sms_drafts' in inspector.get_table_names():
+        op.drop_table('sms_drafts')
     if 'sms_messages' in inspector.get_table_names():
         op.drop_table('sms_messages')
     if 'ix_users_phone_number' in [i['name'] for i in inspector.get_indexes('users')]:

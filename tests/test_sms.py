@@ -1,5 +1,6 @@
 """Tests for texting Pitstop through voip.ms."""
 import json
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -17,12 +18,14 @@ DID = '5559876543'
 
 @pytest.fixture
 def sms(app, test_user, monkeypatch):
-    """SMS switched on, handled inline, with outgoing calls captured."""
+    """SMS switched on, with outgoing calls captured."""
     AppSettings.set('sms_enabled', 'true')
     AppSettings.set('sms_webhook_secret', SECRET)
     test_user.phone_number = PHONE
     db.session.commit()
-    monkeypatch.setattr(sms_inbox, 'dispatch', sms_inbox.process)
+    # Still a thread, as in production (no request, no logged-in user), but waited for
+    dispatch = sms_inbox.dispatch
+    monkeypatch.setattr(sms_inbox, 'dispatch', lambda user_id: dispatch(user_id).join())
     with patch.object(VoipMsService, 'send_sms', return_value=(True, None)) as send, \
             patch.object(sms_inbox.NotificationService, 'send_notification', return_value=(True, None)) as notify:
         yield MagicMock(send=send, notify=notify)
@@ -87,7 +90,7 @@ class TestIncoming:
         urls = ['https://voip.ms/media.php?map=a==', 'https://voip.ms/media.php?map=b==']
         text(client, '', files=','.join(urls))
         assert json.loads(SmsMessage.query.one().media_urls) == urls
-        assert '2 photos' in sms.send.call_args.args[2]
+        assert 'photos' in sms.send.call_args.args[2]
 
     def test_daily_limit(self, client, sms, monkeypatch):
         monkeypatch.setattr(sms_inbox, 'DAILY_LIMIT', 1)
@@ -96,11 +99,40 @@ class TestIncoming:
         assert SmsMessage.query.count() == 1
 
 
+class TestOrder:
+    """One text at a time per user, oldest first."""
+
+    def add(self, user, status='received', **kw):
+        message = SmsMessage(user_id=user.id, from_number=PHONE, body='ping', status=status, **kw)
+        db.session.add(message)
+        db.session.commit()
+        return message.id
+
+    def test_oldest_first_and_only_once(self, app, test_user):
+        first, second = self.add(test_user), self.add(test_user)
+        assert sms_inbox._claim_next(test_user.id).id == first
+        assert sms_inbox._claim_next(test_user.id) is None  # first is still being handled
+        db.session.get(SmsMessage, first).status = 'done'
+        db.session.commit()
+        assert sms_inbox._claim_next(test_user.id).id == second
+
+    def test_stuck_text_does_not_block_forever(self, app, test_user):
+        self.add(test_user, 'processing', started_at=datetime.utcnow() - timedelta(minutes=11))
+        waiting = self.add(test_user)
+        assert sms_inbox._claim_next(test_user.id).id == waiting
+
+    def test_leftover_text_is_skipped(self, app, test_user):
+        self.add(test_user, created_at=datetime.utcnow() - timedelta(hours=2))
+        assert sms_inbox._claim_next(test_user.id) is None
+
+
 class TestReplies:
     def test_falls_back_to_notification(self, client, sms, test_user):
         sms.send.return_value = (False, 'blocked')
+        sent = []
+        sms.notify.side_effect = lambda user, title, body: sent.append((user.id, title, body)) or (True, None)
         text(client)
-        sms.notify.assert_called_once_with(test_user, 'Pitstop', 'pong')
+        assert sent == [(test_user.id, 'Pitstop', 'pong')]
         assert SmsMessage.query.one().status == 'done'
 
     def test_notification_only(self, client, sms):

@@ -1457,9 +1457,22 @@ class SmsMessage(db.Model):
     to_number = db.Column(db.String(20))  # our number; replies go out from it
     body = db.Column(db.Text, nullable=False, default='')
     media_urls = db.Column(db.Text, nullable=False, default='[]')  # JSON list
-    status = db.Column(db.String(20), nullable=False, default='received')  # received, done, failed
+    status = db.Column(db.String(20), nullable=False, default='received')  # received, processing, done, failed
     error = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    started_at = db.Column(db.DateTime)
     processed_at = db.Column(db.DateTime)
 
     user = db.relationship('User', backref=db.backref('sms_messages', lazy='dynamic', cascade='all, delete-orphan'))
+
+
+class SmsDraft(db.Model):
+    """The entry a user is putting together by text, until they answer Y or N. One per user."""
+    __tablename__ = 'sms_drafts'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
+    data = db.Column(db.Text, nullable=False)  # JSON, see app/services/sms_agent.py
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    user = db.relationship('User', backref=db.backref('sms_drafts', lazy='dynamic', cascade='all, delete-orphan'))

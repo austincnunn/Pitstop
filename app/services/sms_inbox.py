@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import db
 from app.models import AppSettings, SmsMessage, User
+from app.services import sms_agent
 from app.services.notifications import NotificationService
 from app.services.voipms import VoipMsService, normalize_phone
 
@@ -17,6 +18,8 @@ logger = logging.getLogger(__name__)
 DAILY_LIMIT = 100  # messages handled per user per 24 hours
 MAX_BODY_LENGTH = 2048
 MAX_MEDIA = 10
+STUCK_AFTER = timedelta(minutes=10)
+TOO_OLD = timedelta(hours=1)  # a text left over from before a restart; the user will have moved on
 
 
 def is_enabled():
@@ -63,23 +66,50 @@ def receive(from_number, to_number, body, media_urls, provider_id):
     except IntegrityError:
         db.session.rollback()
         return
-    dispatch(message.id)
+    dispatch(user.id)
 
 
-def dispatch(message_id):
-    """Process a stored message on a thread, so voip.ms gets its answer straight away."""
-    # ponytail: a restart mid-message leaves it at 'received'; add a sweep once messages create entries
+def dispatch(user_id):
+    """Handle a user's waiting texts on a thread, so voip.ms gets its answer straight away."""
     app = current_app._get_current_object()
 
     def run():
         with app.app_context():
-            process(message_id)
+            process_waiting(user_id)
 
-    threading.Thread(target=run, daemon=True, name=f'sms-{message_id}').start()
+    thread = threading.Thread(target=run, daemon=True, name=f'sms-user-{user_id}')
+    thread.start()
+    return thread
 
 
-def process(message_id):
-    message = db.session.get(SmsMessage, message_id)
+def process_waiting(user_id):
+    """Handle a user's texts one at a time and in order: each can change the draft the next one is about."""
+    while (message := _claim_next(user_id)) is not None:
+        process(message)
+
+
+def _claim_next(user_id):
+    """Mark the oldest waiting text as ours, or return None if there is none or another thread is on it.
+
+    That thread looks for more texts when it finishes, so nothing gets left behind.
+    """
+    now = datetime.utcnow()
+    texts = SmsMessage.query.filter_by(user_id=user_id)
+    # A restart can leave a text at 'processing' for good, hence the time limit
+    if texts.filter(SmsMessage.status == 'processing', SmsMessage.started_at > now - STUCK_AFTER).first():
+        return None
+    message = texts.filter(
+        SmsMessage.status == 'received', SmsMessage.created_at > now - TOO_OLD).order_by(SmsMessage.id).first()
+    if not message:
+        return None
+    claimed = SmsMessage.query.filter_by(id=message.id, status='received').update(
+        {'status': 'processing', 'started_at': now}, synchronize_session=False)
+    db.session.commit()
+    return message if claimed else None
+
+
+def process(message):
+    message_id = message.id
     try:
         success, error = send_reply(message, build_reply(message))
     except Exception as e:
@@ -95,12 +125,11 @@ def process(message_id):
 
 
 def build_reply(message):
-    """The answer to a text. Creating entries from texts comes next; for now this proves the round trip."""
-    if message.body.strip().lower() == 'ping':
-        return 'pong'
-    photos = len(json.loads(message.media_urls))
-    got = f"your text and {photos} photo{'s' if photos != 1 else ''}" if photos else 'your text'
-    return f'Pitstop got {got}, but can\'t log entries by text yet. Send "ping" to test.'
+    photos = json.loads(message.media_urls)
+    if photos and not message.body.strip():
+        return "I can't read photos yet. Text me the details instead."
+    reply = sms_agent.handle(message.user, message.body)
+    return f"{reply} (I can't read photos yet.)" if photos else reply
 
 
 def send_reply(message, text):
