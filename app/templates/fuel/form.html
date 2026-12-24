@@ -33,6 +33,10 @@
                     <p id="last-odometer-line" class="mt-1 text-sm text-gray-500 dark:text-gray-400">Last odometer: <span id="last-odometer">-</span> <span id="odometer-unit-display">{{ current_user.distance_unit }}</span></p>
                 </div>
 
+                {% if ai_configured and not log %}
+                <div class="sm:col-span-2">{% include "fuel/_photo_reader.html" %}</div>
+                {% endif %}
+
                 <div>
                     <label for="date" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Date *</label>
                     <input type="text" name="date" id="date" required data-datepicker data-default-today

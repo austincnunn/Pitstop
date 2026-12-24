@@ -3,6 +3,7 @@ import ipaddress
 import smtplib
 import socket
 import json
+from html import escape
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
@@ -237,9 +238,9 @@ class NotificationService:
                 </style>
             </head>
             <body style="font-family: 'Atkinson Hyperlegible', Arial, sans-serif; padding: 20px;">
-                <h2 style="color: #0284c7;">{title}</h2>
-                <p>{message}</p>
-                {"<p><strong>Vehicle:</strong> " + reminder.vehicle.name + "</p>" if reminder and reminder.vehicle else ""}
+                <h2 style="color: #0284c7;">{escape(title)}</h2>
+                <p>{escape(message)}</p>
+                {"<p><strong>Vehicle:</strong> " + escape(reminder.vehicle.name) + "</p>" if reminder and reminder.vehicle else ""}
                 {"<p><strong>Due Date:</strong> " + reminder.due_date.strftime('%B %d, %Y') + "</p>" if reminder and reminder.due_date else ""}
                 <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
                 <p style="color: #6b7280; font-size: 12px;">This notification was sent by Pitstop Maintenance Tracker.</p>

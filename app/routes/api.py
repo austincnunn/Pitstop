@@ -21,6 +21,7 @@ from app.models import (
     Document, Trip, ChargingSession, VehiclePart, FuelPriceHistory, Attachment,
     VehicleNote, ShoppingProject, ShoppingItem, TRIP_PURPOSES, CHARGER_TYPES, FUEL_GRADES
 )
+from app.services.entries import add_fuel_log
 from app.services.tessie import TessieService
 from flask_babel import gettext as _
 from config import APP_VERSION
@@ -598,12 +599,11 @@ def api_create_fuel_log(vehicle_id):
     if fuel_grade and fuel_grade not in dict(FUEL_GRADES):
         return jsonify({'error': f"fuel_grade must be one of: {', '.join(dict(FUEL_GRADES))}", 'code': 'validation_error'}), 400
 
-    log = FuelLog(
-        vehicle_id=vehicle_id,
-        user_id=user.id,
-        date=date,
-        odometer=0 if trip_reading is not None else float(data['odometer']),
+    log = add_fuel_log(
+        vehicle, user,
+        odometer=None if trip_reading is not None else float(data['odometer']),
         trip_reading=trip_reading,
+        date=date,
         volume=float(data['volume']) if data.get('volume') else None,
         price_per_unit=float(data['price_per_unit']) if data.get('price_per_unit') else None,
         total_cost=float(data['total_cost']) if data.get('total_cost') else None,
@@ -611,15 +611,8 @@ def api_create_fuel_log(vehicle_id):
         is_full_tank=data.get('is_full_tank', True),
         is_missed=data.get('is_missed', False),
         station=data.get('station'),
-        notes=data.get('notes')
+        notes=data.get('notes'),
     )
-
-    # Auto-calculate total cost if not provided
-    if log.volume and log.price_per_unit and not log.total_cost:
-        log.total_cost = round(log.volume * log.price_per_unit, 2)
-
-    db.session.add(log)
-    vehicle.rebuild_trip_odometers()
     db.session.commit()
 
     return jsonify(log.to_dict()), 201
@@ -1031,6 +1024,46 @@ def tessie_test_token():
         return jsonify({'success': False, 'error': 'API token required'}), 400
 
     success, message = TessieService.test_api_token(api_token)
+    return jsonify({'success': success, 'message': message})
+
+
+@bp.route('/voipms/test', methods=['POST'])
+@login_required
+def voipms_test_connection():
+    """Test voip.ms API access using unsaved form values (admin only)"""
+    if not current_user.is_admin:
+        return jsonify({'success': False, 'error': 'Access denied'}), 403
+
+    from app.services.voipms import VoipMsService
+
+    # Blank fields fall back to the stored values
+    config = VoipMsService.get_config()
+    for form_key, config_key in (('voipms_api_username', 'username'), ('voipms_api_password', 'password')):
+        value = (request.form.get(form_key) or '').strip()
+        if value:
+            config[config_key] = value
+
+    success, message = VoipMsService.test_connection(config)
+    return jsonify({'success': success, 'message': message})
+
+
+@bp.route('/ai/test', methods=['POST'])
+@login_required
+def ai_test_connection():
+    """Test the AI model using unsaved form values (admin only)"""
+    if not current_user.is_admin:
+        return jsonify({'success': False, 'error': 'Access denied'}), 403
+
+    from app.services import ai
+
+    saved = ai.get_config()
+    config = {key: (request.form.get(f'ai_{key}') or '').strip() for key in ('base_url', 'api_key', 'model')}
+    if not ai.is_configured(config) or not config['base_url'].startswith(('http://', 'https://')):
+        return jsonify({'success': False, 'error': 'Enter a base URL (http or https) and a model'}), 400
+    if not config['api_key'] and ai.same_server(config['base_url'], saved['base_url']):
+        config['api_key'] = saved['api_key']
+
+    success, message = ai.test_connection(config)
     return jsonify({'success': success, 'message': message})
 
 

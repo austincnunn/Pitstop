@@ -926,6 +926,50 @@
                             <span class="mt-3 inline-flex items-center px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">{{ _('Not configured') }}</span>
                             {% endif %}
                         </button>
+
+                        <!-- SMS Card (Admin Only) -->
+                        <button type="button" onclick="showIntegration('sms')"
+                                class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 text-left hover:shadow-md hover:border-primary-300 border-2 border-transparent transition-all">
+                            <div class="flex items-center mb-3">
+                                <div class="flex-shrink-0 w-10 h-10 rounded-lg bg-sky-100 dark:bg-sky-900 flex items-center justify-center">
+                                    <svg class="h-6 w-6 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                                    </svg>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ _('SMS (voip.ms)') }}</h3>
+                                    <span class="px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 rounded">{{ _('Admin') }}</span>
+                                </div>
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Text Pitstop from your phone') }}</p>
+                            {% if sms_enabled %}
+                            <span class="mt-3 inline-flex items-center px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300 rounded">{{ _('Configured') }}</span>
+                            {% else %}
+                            <span class="mt-3 inline-flex items-center px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">{{ _('Not configured') }}</span>
+                            {% endif %}
+                        </button>
+
+                        <!-- AI Card (Admin Only) -->
+                        <button type="button" onclick="showIntegration('ai')"
+                                class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 text-left hover:shadow-md hover:border-primary-300 border-2 border-transparent transition-all">
+                            <div class="flex items-center mb-3">
+                                <div class="flex-shrink-0 w-10 h-10 rounded-lg bg-violet-100 dark:bg-violet-900 flex items-center justify-center">
+                                    <svg class="h-6 w-6 text-violet-600 dark:text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                                    </svg>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ _('AI Model') }}</h3>
+                                    <span class="px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 rounded">{{ _('Admin') }}</span>
+                                </div>
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Reads texts to Pitstop and photos of fill-ups') }}</p>
+                            {% if ai_settings.base_url and ai_settings.model %}
+                            <span class="mt-3 inline-flex items-center px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300 rounded">{{ _('Configured') }}</span>
+                            {% else %}
+                            <span class="mt-3 inline-flex items-center px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">{{ _('Not configured') }}</span>
+                            {% endif %}
+                        </button>
                         {% endif %}
                     </div>
                 </div>
@@ -1404,6 +1448,180 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- AI Integration Detail -->
+                <div id="integration-ai" class="integration-detail hidden">
+                    <div class="mb-6">
+                        <button type="button" onclick="hideIntegration()" class="inline-flex items-center text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-4">
+                            <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                            </svg>
+                            {{ _('Back to Integrations') }}
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-gray-800 shadow rounded-lg divide-y divide-gray-200 dark:divide-gray-700">
+                        <div class="p-6">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-lg bg-violet-100 dark:bg-violet-900 flex items-center justify-center">
+                                    <svg class="h-7 w-7 text-violet-600 dark:text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                                    </svg>
+                                </div>
+                                <div class="ml-4">
+                                    <h2 class="text-lg font-medium text-gray-900 dark:text-white">{{ _('AI Model') }}</h2>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Reads texts to Pitstop and photos of fill-ups') }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('auth.ai_settings') }}" class="p-6 space-y-4" id="ai-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Works with any OpenAI-compatible API. Texts, fuel photos, vehicle names, and the last odometer readings are sent to the provider you choose.') }}</p>
+                            <div>
+                                <label for="ai_base_url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('Base URL') }}</label>
+                                <input type="url" name="ai_base_url" id="ai_base_url"
+                                       value="{{ ai_settings.base_url or '' }}"
+                                       placeholder="https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1"
+                                       class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                <ul class="mt-1 text-xs text-gray-500 dark:text-gray-400 break-all">
+                                    <li>Cloudflare Workers AI: https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1</li>
+                                    <li>Claude: https://api.anthropic.com/v1</li>
+                                    <li>OpenAI: https://api.openai.com/v1</li>
+                                    <li>Ollama: http://ollama:11434/v1</li>
+                                </ul>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="ai_api_key" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('API Key') }}</label>
+                                    <input type="password" name="ai_api_key" id="ai_api_key" autocomplete="new-password"
+                                           placeholder="{{ _('Saved - leave blank to keep') if ai_settings.has_api_key else '' }}"
+                                           class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Needed again if you change to another server') }}</p>
+                                </div>
+                                <div>
+                                    <label for="ai_model" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('Model') }}</label>
+                                    <input type="text" name="ai_model" id="ai_model" autocomplete="off"
+                                           value="{{ ai_settings.model or '' }}"
+                                           class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("The provider's exact model ID. Choose one that can read images.") }}</p>
+                                </div>
+                            </div>
+
+                            <span id="ai-test-result" class="block text-sm"></span>
+
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <button type="button" onclick="testAi()"
+                                        class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                                    {{ _('Test with a Sample Photo') }}
+                                </button>
+                                <button type="submit"
+                                        class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700">
+                                    {{ _('Save AI Settings') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- SMS Integration Detail -->
+                <div id="integration-sms" class="integration-detail hidden">
+                    <div class="mb-6">
+                        <button type="button" onclick="hideIntegration()" class="inline-flex items-center text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-4">
+                            <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                            </svg>
+                            {{ _('Back to Integrations') }}
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-gray-800 shadow rounded-lg divide-y divide-gray-200 dark:divide-gray-700">
+                        <div class="p-6">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-lg bg-sky-100 dark:bg-sky-900 flex items-center justify-center">
+                                    <svg class="h-7 w-7 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                                    </svg>
+                                </div>
+                                <div class="ml-4">
+                                    <h2 class="text-lg font-medium text-gray-900 dark:text-white">{{ _('SMS (voip.ms)') }}</h2>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Text Pitstop from your phone') }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('auth.sms_settings') }}" class="p-6 space-y-4" id="sms-settings-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="flex items-center text-sm text-gray-700 dark:text-gray-300">
+                                <input type="checkbox" name="sms_enabled" class="mr-2 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                       {% if sms_enabled %}checked{% endif %}>
+                                {{ _('Accept texts from users') }}
+                            </label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="voipms_api_username" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('API Username') }}</label>
+                                    <input type="text" name="voipms_api_username" id="voipms_api_username" autocomplete="off"
+                                           value="{{ sms_settings.api_username or '' }}"
+                                           class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('The email address you sign in to voip.ms with') }}</p>
+                                </div>
+                                <div>
+                                    <label for="voipms_api_password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('API Password') }}</label>
+                                    <input type="password" name="voipms_api_password" id="voipms_api_password" autocomplete="new-password"
+                                           placeholder="{{ _('Saved - leave blank to keep') if sms_settings.has_api_password else '' }}"
+                                           class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Set on the voip.ms API page; not your account password') }}</p>
+                                </div>
+                                <div>
+                                    <label for="sms_reply_via" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('Reply by') }}</label>
+                                    <select name="sms_reply_via" id="sms_reply_via"
+                                            class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                        <option value="sms" {% if sms_settings.reply_via != 'notification' %}selected{% endif %}>{{ _('SMS, or notification if it fails') }}</option>
+                                        <option value="notification" {% if sms_settings.reply_via == 'notification' %}selected{% endif %}>{{ _("The user's notification method") }}</option>
+                                    </select>
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('US carriers may block SMS replies until your number is registered (10DLC)') }}</p>
+                                </div>
+                            </div>
+
+                            {% if sms_settings.callback_url %}
+                            <div>
+                                <label for="sms_callback_url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('Callback URL') }}</label>
+                                <input type="text" id="sms_callback_url" readonly onclick="this.select()"
+                                       value="{{ sms_settings.callback_url }}"
+                                       class="w-full text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("Paste into SMS/MMS URL Callback in your voip.ms number's settings. Treat it like a password.") }}</p>
+                                <label class="mt-1 inline-flex items-center text-xs text-gray-500 dark:text-gray-400">
+                                    <input type="checkbox" name="sms_new_secret" class="mr-1 rounded border-gray-300"> {{ _('Replace with a new URL (the old one stops working)') }}
+                                </label>
+                            </div>
+                            {% else %}
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Save to get the callback URL for voip.ms.') }}</p>
+                            {% endif %}
+
+                            <p class="text-sm text-gray-500 dark:text-gray-400">
+                                {{ _('Last text received:') }}
+                                {% if sms_settings.last_received %}
+                                {{ sms_settings.last_received.at.replace('T', ' ') }} UTC, {{ _('from a number ending in') }} {{ sms_settings.last_received['from'] or '?' }}
+                                ({{ _('photos: %(count)s', count=sms_settings.last_received.photos) }}){% if not sms_settings.last_received.known %}
+                                <span class="text-amber-600">{{ _('Ignored: no user has this mobile number') }}</span>{% endif %}
+                                {% else %}{{ _('never') }}{% endif %}
+                            </p>
+
+                            <span id="voipms-test-result" class="block text-sm"></span>
+
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <button type="button" onclick="testVoipMs()"
+                                        class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                                    {{ _('Test Connection') }}
+                                </button>
+                                <button type="submit"
+                                        class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700">
+                                    {{ _('Save SMS Settings') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
                 {% endif %}
             </div>
 
@@ -1531,6 +1749,17 @@
                                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('JSON payload: {title, message, reminder_id, vehicle_name, due_date}') }}</p>
                                     </div>
                                 </div>
+
+                                {% if sms_enabled %}
+                                <!-- Mobile number for texting Pitstop -->
+                                <div>
+                                    <label for="phone_number" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ _('Mobile Number') }}</label>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">{{ _('Texts to Pitstop from this number count as yours (US and Canada)') }}</p>
+                                    <input type="tel" name="phone_number" id="phone_number" autocomplete="tel"
+                                           value="{{ current_user.phone_number or '' }}" placeholder="555-123-4567"
+                                           class="block w-full sm:w-64 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                </div>
+                                {% endif %}
 
                                 <!-- Test Notification Button -->
                                 <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
@@ -2221,6 +2450,28 @@ function testActualConnection() {
         .then(data => showActualResult('actual-test-result', data.success, data.message || data.error || 'Connection failed'))
         .catch(err => {
             showActualResult('actual-test-result', false, 'Error testing connection');
+            console.error(err);
+        });
+}
+
+function testAi() {
+    showActualResult('ai-test-result', null, 'Testing... this can take a minute');
+    fetch('/api/ai/test', { method: 'POST', body: new FormData(document.getElementById('ai-settings-form')) })
+        .then(response => response.json())
+        .then(data => showActualResult('ai-test-result', data.success, data.message || data.error || 'Connection failed'))
+        .catch(err => {
+            showActualResult('ai-test-result', false, 'Error testing the model');
+            console.error(err);
+        });
+}
+
+function testVoipMs() {
+    showActualResult('voipms-test-result', null, 'Testing...');
+    fetch('/api/voipms/test', { method: 'POST', body: new FormData(document.getElementById('sms-settings-form')) })
+        .then(response => response.json())
+        .then(data => showActualResult('voipms-test-result', data.success, data.message || data.error || 'Connection failed'))
+        .catch(err => {
+            showActualResult('voipms-test-result', false, 'Error testing connection');
             console.error(err);
         });
 }

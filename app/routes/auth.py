@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 import uuid
 import requests
 from datetime import datetime
@@ -13,7 +14,9 @@ from app.security import (
     get_safe_redirect_url, validate_password_strength,
     validate_webhook_url, admin_required, validate_hex_color, safe_int
 )
+from app.services import ai
 from app.services.notifications import NotificationService
+from app.services.voipms import normalize_phone
 from app.services.oidc import get_oidc_client, is_oidc_enabled, password_login_enabled, resolve_user
 from config import GITHUB_REPO
 
@@ -449,6 +452,30 @@ def settings():
             'mapped_count': len(json.loads(AppSettings.get('actual_category_map') or '{}')),
         }
 
+    # Get SMS settings for admins (the API password is only reported as set/unset)
+    sms_settings = {}
+    if current_user.is_admin:
+        from app.routes.sms import CALLBACK_QUERY
+        secret = AppSettings.get('sms_webhook_secret')
+        sms_settings = {
+            'api_username': AppSettings.get('voipms_api_username', ''),
+            'has_api_password': bool(AppSettings.get('voipms_api_password')),
+            'reply_via': AppSettings.get('sms_reply_via', 'sms'),
+            # https even if a TLS-terminating proxy makes this request look like http
+            'callback_url': (f"https://{request.host}{url_for('sms.incoming', secret=secret, _external=False)}"
+                             f"?{CALLBACK_QUERY}") if secret else None,
+            'last_received': json.loads(AppSettings.get('sms_last_received') or 'null'),
+        }
+
+    # Get AI settings for admins (the API key is only reported as set/unset)
+    ai_settings = {}
+    if current_user.is_admin:
+        ai_settings = {
+            'base_url': AppSettings.get('ai_base_url', ''),
+            'model': AppSettings.get('ai_model', ''),
+            'has_api_key': bool(AppSettings.get('ai_api_key')),
+        }
+
     # Get registration setting
     registration_enabled = AppSettings.get('registration_enabled', 'true') == 'true'
 
@@ -473,6 +500,9 @@ def settings():
                            dvla_settings=dvla_settings,
                            tessie_settings=tessie_settings,
                            actual_settings=actual_settings,
+                           sms_settings=sms_settings,
+                           ai_settings=ai_settings,
+                           sms_enabled=AppSettings.get('sms_enabled') == 'true',
                            github_repo=GITHUB_REPO,
                            registration_enabled=registration_enabled,
                            backup_settings=backup_settings,
@@ -500,6 +530,20 @@ def notifications():
             if not is_valid:
                 flash(_('Invalid webhook URL: %(error)s') % {'error': error_msg}, 'error')
                 return redirect(url_for('auth.settings') + '#notifications')
+
+    # Only on the form while SMS is enabled
+    if 'phone_number' in request.form:
+        phone = request.form['phone_number'].strip()
+        number = normalize_phone(phone)
+        error = None
+        if phone and not number:
+            error = _('Enter a 10-digit US or Canadian mobile number')
+        elif number and User.query.filter(User.phone_number == number, User.id != current_user.id).first():
+            error = _('That mobile number is already used by another account')
+        if error:
+            flash(error, 'error')
+            return redirect(url_for('auth.settings') + '#notifications')
+        current_user.phone_number = number
 
     current_user.email_reminders = request.form.get('email_reminders') == 'true'
     current_user.reminder_days_before = safe_int(request.form.get('reminder_days_before'), default=7)
@@ -666,6 +710,48 @@ def actual_settings():
 
     flash(_('Actual Budget settings updated'), 'success')
     return redirect(url_for('auth.settings') + '#services-actual')
+
+
+@bp.route('/sms-settings', methods=['POST'])
+@login_required
+@admin_required
+def sms_settings():
+    """Update SMS (voip.ms) settings (admin only)"""
+    AppSettings.set('sms_enabled', 'true' if request.form.get('sms_enabled') else 'false')
+    AppSettings.set('sms_reply_via', 'notification' if request.form.get('sms_reply_via') == 'notification' else 'sms')
+    AppSettings.set('voipms_api_username', request.form.get('voipms_api_username', '').strip())
+
+    # Never rendered back into the page; blank keeps the stored value
+    password = request.form.get('voipms_api_password', '').strip()
+    if password:
+        AppSettings.set('voipms_api_password', password)
+
+    if request.form.get('sms_new_secret') or not AppSettings.get('sms_webhook_secret'):
+        AppSettings.set('sms_webhook_secret', secrets.token_urlsafe(32))
+
+    flash(_('SMS settings updated'), 'success')
+    return redirect(url_for('auth.settings') + '#services-sms')
+
+
+@bp.route('/ai-settings', methods=['POST'])
+@login_required
+@admin_required
+def ai_settings():
+    """Update AI model settings (admin only)"""
+    base_url = request.form.get('ai_base_url', '').strip().rstrip('/')
+    if base_url and not base_url.startswith(('http://', 'https://')):
+        flash(_('AI base URL must start with http:// or https://'), 'error')
+        return redirect(url_for('auth.settings') + '#services-ai')
+
+    # Never rendered back into the page; blank keeps the stored key, unless it belongs to another server
+    api_key = request.form.get('ai_api_key', '').strip()
+    if api_key or not ai.same_server(base_url, AppSettings.get('ai_base_url') or ''):
+        AppSettings.set('ai_api_key', api_key)
+    AppSettings.set('ai_base_url', base_url)
+    AppSettings.set('ai_model', request.form.get('ai_model', '').strip())
+
+    flash(_('AI settings updated'), 'success')
+    return redirect(url_for('auth.settings') + '#services-ai')
 
 
 @bp.route('/actual-mapping', methods=['GET', 'POST'])
