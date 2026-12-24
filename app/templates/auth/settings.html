@@ -963,7 +963,7 @@
                                     <span class="px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 rounded">{{ _('Admin') }}</span>
                                 </div>
                             </div>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Reads the texts sent to Pitstop') }}</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Reads texts to Pitstop and photos of fill-ups') }}</p>
                             {% if ai_settings.base_url and ai_settings.model %}
                             <span class="mt-3 inline-flex items-center px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300 rounded">{{ _('Configured') }}</span>
                             {% else %}
@@ -1470,14 +1470,14 @@
                                 </div>
                                 <div class="ml-4">
                                     <h2 class="text-lg font-medium text-gray-900 dark:text-white">{{ _('AI Model') }}</h2>
-                                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Reads the texts sent to Pitstop') }}</p>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Reads texts to Pitstop and photos of fill-ups') }}</p>
                                 </div>
                             </div>
                         </div>
 
                         <form method="POST" action="{{ url_for('auth.ai_settings') }}" class="p-6 space-y-4" id="ai-settings-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Works with any OpenAI-compatible API. Texts, vehicle names, and the last odometer readings are sent to the provider you choose.') }}</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ _('Works with any OpenAI-compatible API. Texts, fuel photos, vehicle names, and the last odometer readings are sent to the provider you choose.') }}</p>
                             <div>
                                 <label for="ai_base_url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ _('Base URL') }}</label>
                                 <input type="url" name="ai_base_url" id="ai_base_url"

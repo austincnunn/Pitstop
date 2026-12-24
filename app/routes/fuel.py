@@ -1,13 +1,14 @@
 import os
 import uuid
 from datetime import datetime
-from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
+from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app, jsonify
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from app import db
 from app.models import Vehicle, FuelLog, Attachment, FuelStation, FuelPriceHistory, FUEL_GRADES, TRIP_METER_ROLLOVER
 from app.security import validate_file_upload, secure_filename_with_uuid, validate_positive_number, safe_int, safe_float
 from flask_babel import gettext as _
+from app.services import ai, photo_reader
 from app.services.tessie import TessieService
 
 bp = Blueprint('fuel', __name__, url_prefix='/fuel')
@@ -183,6 +184,43 @@ def new():
                            fuel_grades=FUEL_GRADES,
                            stations=stations,
                            selected_vehicle_id=selected_vehicle_id)
+
+
+@bp.context_processor
+def photo_reading():
+    """Whether the forms can offer to read photos"""
+    return {'ai_configured': ai.is_configured()}
+
+
+@bp.route('/read-photos', methods=['POST'])
+@login_required
+def read_photos():
+    """Fill-up details read from photos, for the form to show. Saves nothing."""
+    def fail(message, status):
+        return jsonify({'success': False, 'error': message}), status
+
+    if not ai.is_configured():
+        return fail(_('No AI model is set up'), 400)
+    vehicle_id = safe_int(request.form.get('vehicle_id'))
+    vehicle = next((v for v in current_user.get_all_vehicles() if v.id == vehicle_id), None)
+    if not vehicle:
+        return fail(_('Access denied'), 403)
+
+    files = [f for f in request.files.getlist('photos') if f.filename]
+    if not 1 <= len(files) <= photo_reader.MAX_PHOTOS:
+        return fail(_('Choose up to 4 photos'), 400)
+    photos = [photo_reader.prepare_photo(f.read()) for f in files]
+    if not all(photos):
+        return fail(_('Photos must be JPEG, PNG, WebP, or GIF images'), 400)
+    if not photo_reader.within_daily_limit(current_user.id):
+        return fail(_("You've reached today's limit for reading photos"), 429)
+
+    success, result = photo_reader.read_fuel_photos(photos, vehicle, current_user)
+    if not success:
+        message = _('Could not read the photos. Try again or fill in the form yourself.')
+        # The provider's error only means something to whoever set it up
+        return fail(f'{message} ({result})' if current_user.is_admin else message, 502)
+    return jsonify({'success': True, **result})
 
 
 @bp.route('/<int:log_id>/edit', methods=['GET', 'POST'])

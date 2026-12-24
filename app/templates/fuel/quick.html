@@ -30,6 +30,8 @@
             </select>
         </div>
 
+        {% if ai_configured %}{% include "fuel/_photo_reader.html" %}{% endif %}
+
         <!-- Odometer -->
         <div id="odometer-group">
             <label for="odometer" class="block text-sm font-medium text-gray-700 dark:text-gray-300">

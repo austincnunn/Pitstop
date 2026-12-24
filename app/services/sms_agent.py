@@ -144,7 +144,7 @@ def _system_prompt(user, vehicles, draft):
         currency=user.currency,
         vehicles=json.dumps([{
             'id': v.id, 'name': v.name, 'year': v.year, 'make': v.make, 'model': v.model,
-            'fuel': v.fuel_type, 'reading_unit': _reading_unit(v), 'last_reading': _last_reading(v),
+            'fuel': v.fuel_type, 'reading_unit': reading_unit(v), 'last_reading': last_reading(v),
         } for v in vehicles.values()]),
         draft=json.dumps(draft),
         missing=json.dumps([question for _key, question in _missing(draft, vehicles, user)] if draft else []),
@@ -200,11 +200,11 @@ def _date(value):
     return parsed.isoformat() if date(1980, 1, 1) <= parsed <= date.today() + timedelta(days=1) else None
 
 
-def _reading_unit(vehicle):
+def reading_unit(vehicle):
     return 'hours' if vehicle.tracking_unit == 'hours' else vehicle.get_effective_odometer_unit()
 
 
-def _last_reading(vehicle):
+def last_reading(vehicle):
     return None if vehicle.uses_trip_meter() else vehicle.get_last_odometer(vehicle.get_effective_odometer_unit()) or None
 
 
@@ -223,7 +223,7 @@ def _missing(data, vehicles, user):
         missing.append(('volume', f'How much fuel ({unit_label(user.volume_unit)})?'))
     if vehicle and vehicle.uses_trip_meter():
         if 'trip_reading' not in data:
-            missing.append(('trip_reading', f"What's the trip meter reading ({_reading_unit(vehicle)})?"))
+            missing.append(('trip_reading', f"What's the trip meter reading ({reading_unit(vehicle)})?"))
     elif 'odometer' not in data:
         missing.append(('odometer', "What's the odometer reading?"))
     return missing
@@ -233,7 +233,7 @@ def _amount(number):
     return f'{number:,.3f}'.rstrip('0').rstrip('.')
 
 
-def _total_cost(data):
+def total_cost_of(data):
     if 'total_cost' in data:
         return data['total_cost']
     if 'volume' in data and 'price_per_unit' in data:
@@ -261,14 +261,14 @@ def _summary(data, vehicles, user):
     if data['kind'] == 'fuel':
         if 'volume' in data:
             parts.append(f"{_amount(data['volume'])} {unit_label(user.volume_unit)}")
-        cost = _total_cost(data)
+        cost = total_cost_of(data)
         if cost is not None:
             parts.append(f'{symbol}{cost:,.2f}')
         if vehicle:
             key = 'trip_reading' if vehicle.uses_trip_meter() else 'odometer'
             if key in data:
                 trip = ' trip' if key == 'trip_reading' else ''
-                parts.append(f'{_amount(data[key])} {_reading_unit(vehicle)}{trip}')
+                parts.append(f'{_amount(data[key])} {reading_unit(vehicle)}{trip}')
             parts.append(_grade(data, vehicle))
         if data.get('is_full_tank') is False:
             parts.append('partial fill')
@@ -279,18 +279,18 @@ def _summary(data, vehicles, user):
             parts.append(f"{symbol}{data['cost']:,.2f}")
         parts += [_description(data), data.get('category', 'other')]
         if 'odometer' in data and vehicle:
-            parts.append(f"{_amount(data['odometer'])} {_reading_unit(vehicle)}")
+            parts.append(f"{_amount(data['odometer'])} {reading_unit(vehicle)}")
     # Always shown: the server's "today" may not be the user's
     day = _entry_date(data)
     parts.append(day.strftime('%b %d' if day.year == date.today().year else '%b %d %Y'))
     return f"{data['kind'].capitalize()}{f' for {vehicle.name}' if vehicle else ''}: {', '.join(parts)}."
 
 
-def _warnings(data, vehicles):
+def warnings_for(data, vehicles):
     vehicle = vehicles.get(data.get('vehicle_id'))
     warnings = []
     if vehicle and 'odometer' in data and not vehicle.uses_trip_meter():
-        last = _last_reading(vehicle)
+        last = last_reading(vehicle)
         # An older entry may well be lower
         if last and data['odometer'] < last and _entry_date(data) >= date.today() - timedelta(days=1):
             warnings.append(f'Check: the last reading was {_amount(last)}.')
@@ -306,7 +306,7 @@ def _describe(data, vehicles, user):
     questions = [question for _key, question in _missing(data, vehicles, user)]
     return ' '.join([
         _summary(data, vehicles, user),
-        *_warnings(data, vehicles),
+        *warnings_for(data, vehicles),
         *(questions or ['Reply Y to save, N to cancel.']),
     ])
 
@@ -318,7 +318,7 @@ def _save(user, draft, vehicles):
 
     vehicle = vehicles[data['vehicle_id']]
     if data['kind'] == 'fuel':
-        total, price = _total_cost(data), data.get('price_per_unit')
+        total, price = total_cost_of(data), data.get('price_per_unit')
         if price is None and total is not None:
             price = round(total / data['volume'], 3)
         trip = vehicle.uses_trip_meter()

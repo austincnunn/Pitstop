@@ -1,0 +1,110 @@
+{# Fills the fuel form it's included in from photos. Shown only when an AI model is set up. #}
+<div class="rounded-lg border border-dashed border-gray-300 dark:border-gray-600 p-4">
+    <label for="fuel-photos" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ _('Fill in from photos') }}</label>
+    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Pump, receipt, or odometer, up to 4 photos. They are sent to the AI model set up by your admin. Nothing is saved until you submit the form.') }}</p>
+    <input type="file" id="fuel-photos" accept="image/*" multiple onchange="readFuelPhotos(this)"
+           class="mt-2 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+    <p id="fuel-photos-result" role="status" class="hidden mt-2 text-sm"></p>
+</div>
+
+<script>
+const PHOTO_MARK = ['ring-2', 'ring-amber-400'];
+
+// Phone photos are big: shrink them here so uploads are quick. Falls back to the original.
+async function shrinkPhoto(file) {
+    try {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+        return blob ? new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+    } catch (err) {
+        return file;
+    }
+}
+
+// Returns whether the value was used: never replaces something the user typed
+function fillFromPhoto(key, value) {
+    const field = document.getElementById(key);
+    if (!field || field.disabled || field.readOnly && !field._flatpickr) return false;
+    const hasDefault = key === 'date' || key === 'fuel_grade';
+    if (field.value && !hasDefault && !field.dataset.fromPhoto) return false;
+
+    if (field._flatpickr) field._flatpickr.setDate(value, true);
+    else field.value = value;
+    const shown = field._flatpickr && field._flatpickr.altInput || field;
+    field.dataset.fromPhoto = '1';
+    shown.classList.add(...PHOTO_MARK);
+    const unmark = () => {
+        delete field.dataset.fromPhoto;
+        shown.classList.remove(...PHOTO_MARK);
+    };
+    shown.addEventListener('input', unmark, { once: true });
+    if (shown !== field || field.tagName === 'SELECT') field.addEventListener('change', unmark, { once: true });
+    return true;
+}
+
+async function readFuelPhotos(input) {
+    const result = document.getElementById('fuel-photos-result');
+    const show = (text, color) => {
+        result.textContent = text;
+        result.className = 'mt-2 text-sm ' + color;
+    };
+    const failed = 'text-red-600 dark:text-red-400';
+    if (!input.files.length) return;
+    if (input.files.length > 4) {
+        show({{ _('Choose up to 4 photos')|tojson }}, failed);
+        input.value = '';
+        return;
+    }
+
+    input.disabled = true;
+    show({{ _('Reading photos... this can take up to a minute')|tojson }}, 'text-gray-500 dark:text-gray-400');
+    try {
+        const photos = await Promise.all([...input.files].map(shrinkPhoto));
+        const formData = new FormData();
+        formData.append('vehicle_id', document.getElementById('vehicle_id').value);
+        photos.forEach(photo => formData.append('photos', photo));
+        const response = await fetch({{ url_for('fuel.read_photos')|tojson }}, { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) {
+            show(data.error, failed);
+            return;
+        }
+
+        const entries = Object.entries(data.fields);
+        const filled = entries.filter(([key, value]) => fillFromPhoto(key, value)).length;
+        const attachment = document.querySelector('input[name="attachment"]');
+        let attached = '';
+        if (attachment && !attachment.files.length) {
+            const transfer = new DataTransfer();
+            transfer.items.add(photos[0]);
+            attachment.files = transfer.files;
+            attached = photos.length > 1
+                ? {{ _('The first photo will be saved as the attachment.')|tojson }}
+                : {{ _('The photo will be saved as the attachment.')|tojson }};
+        }
+        // Quick entry has no date field and always saves as today
+        const today = new Date().toLocaleDateString('en-CA');
+        if (data.fields.date && data.fields.date !== today && !document.getElementById('date')) {
+            data.warnings.push({{ _('The receipt is dated %(date)s, but quick entry saves as today. Use the full form to set the date.', date='DATE')|tojson }}.replace('DATE', data.fields.date));
+        }
+        const summary = filled
+            ? {{ _('Check the highlighted fields before saving.')|tojson }}
+            : entries.length
+                ? {{ _('Nothing changed: the fields the photos cover are already filled in.')|tojson }}
+                : {{ _('No fill-up details found. Try a closer, sharper photo.')|tojson }};
+        show([summary, ...data.warnings, attached].filter(Boolean).join(' '),
+             filled && !data.warnings.length ? 'text-green-600 dark:text-green-400' : 'text-amber-600');
+    } catch (err) {
+        show({{ _('Could not read the photos. Try again or fill in the form yourself.')|tojson }}, failed);
+        console.error(err);
+    } finally {
+        input.disabled = false;
+        input.value = '';
+    }
+}
+</script>
