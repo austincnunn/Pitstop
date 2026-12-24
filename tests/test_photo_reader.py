@@ -58,6 +58,19 @@ class TestReadPhotos:
         data = read(auth_client, sample_vehicle, {'odometer': 5230}).get_json()
         assert 'the last reading was 10,000' in data['warnings'][0]
 
+    @pytest.mark.parametrize('total', [40.91, 52.91])  # with the wash left out by the model, or missed by it
+    def test_car_wash_is_left_out(self, auth_client, sample_vehicle, total):
+        data = read(auth_client, sample_vehicle,
+                    {**ANSWER, 'total_cost': total, 'other_cost': 12, 'other_items': 'car wash'}).get_json()
+        assert data['fields']['total_cost'] == 40.91
+        assert data['warnings'] == ['Left out £12.00 for car wash.']
+        assert 'other_cost' not in data['fields']
+        assert 'car wash' in read.ask.call_args.args[0]
+
+    def test_unexplained_difference_is_flagged(self, auth_client, sample_vehicle):
+        data = read(auth_client, sample_vehicle, {**ANSWER, 'total_cost': 52.91}).get_json()
+        assert data['fields']['total_cost'] == 52.91 and 'Check: ' in data['warnings'][0]
+
     def test_other_users_vehicle(self, auth_client, admin_user):
         vehicle = Vehicle(owner_id=admin_user.id, name='Theirs', vehicle_type='car')
         db.session.add(vehicle)

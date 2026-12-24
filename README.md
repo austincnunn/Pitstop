@@ -337,7 +337,7 @@ Any OpenAI-compatible API works: enter its base URL, an API key, and a model ID.
 
 **Test with a Sample Photo** checks the connection and whether the model can read images. The provider receives the texts and photos you send it, plus your vehicles' names and last odometer readings.
 
-With a model that reads images, the fuel forms also get **Fill in from photos**. It fills in what it can read and highlights it for you to check; you still save the form yourself. Photos are shrunk and stripped of metadata such as location before they go to the provider. Each user can do this about 50 times a day.
+With a model that reads images, the fuel forms also get **Fill in from photos**. It fills in what it can read and highlights it for you to check; you still save the form yourself. A car wash or other non-fuel items on the receipt are left out of the fuel cost. Photos are shrunk and stripped of metadata such as location before they go to the provider. Each user can do this about 50 times a day.
 
 If a login proxy (Authelia, Authentik, Cloudflare Access, …) sits in front of Pitstop, let `/api/sms/*` through without a login. The secret in the callback URL protects it, so treat that URL like a password.
 

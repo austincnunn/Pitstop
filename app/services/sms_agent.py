@@ -51,7 +51,8 @@ Answer with only a JSON object with these keys:
 - "notes": only details that fit no other key
 For fuel also:
 - "trip_reading": distance since the last fill-up, only if the message says it is a trip reading
-- "volume", "price_per_unit", "total_cost": numbers
+- "volume", "price_per_unit", "total_cost": numbers; "total_cost" is for the fuel alone, so subtract a car \
+wash or anything else that isn't fuel if the message says it is included, and mention it in "notes"
 - "fuel_grade": one of {grades}
 - "is_full_tank": false only if the message says it was a partial fill
 - "station": where the fuel was bought
@@ -61,7 +62,7 @@ For an expense also:
 - "cost": number
 - "vendor": who was paid
 
-Use null for anything the message does not say. Never guess or calculate a missing value, and never \
+Use null for anything the message does not say. Otherwise never guess or calculate a missing value, and never \
 use a vehicle's last reading as the new one. A null vehicle is fine: the user will be asked.
 If there is a current draft, the message usually corrects it or answers what is missing: return the \
 whole draft with the change applied. A lone number answers the first missing item.
@@ -162,11 +163,11 @@ def clean(answer, vehicles):
         if value is None:
             continue
         if key in NUMBER_MAX:
-            value = _number(value, NUMBER_MAX[key])
+            value = to_number(value, NUMBER_MAX[key])
         elif key in TEXT_MAX:
             value = str(value).strip()[:TEXT_MAX[key]] if isinstance(value, (str, int, float)) else None
         elif key == 'vehicle_id':
-            number = _number(value, float('inf'))
+            number = to_number(value, float('inf'))
             value = int(number) if number and int(number) in vehicles else None
         elif key == 'date':
             value = _date(value)
@@ -181,7 +182,7 @@ def clean(answer, vehicles):
     return data
 
 
-def _number(value, maximum):
+def to_number(value, maximum):
     if isinstance(value, bool):
         return None
     try:
